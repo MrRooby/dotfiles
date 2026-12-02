@@ -1,0 +1,25 @@
+{
+	/*-------------------------------------------------------------
+	    Pinecil V2 over BLE: tip temperature in the bar, charts and
+	    the rest in the popup. Hidden while no iron is connected.
+	-------------------------------------------------------------*/
+
+	"custom/pinecil": {
+		// a client of the pinecil.py daemon (sway execs it), which holds
+		// the BLE connection: one per bar, but only one link to the iron.
+		// prints a line whenever the reading changes, an empty one hides
+		// the module
+		"exec": "~/.config/waybar/scripts/pinecil.py bar",
+		"return-type": "json",
+		"format": "{}",
+		// the tooltip is a Quickshell popup (~/.config/quickshell/waybar-tooltips,
+		// modules/Pinecil.qml), opened by on-enter/on-leave from waybar PR #5312;
+		// see custom/cpu.jsonc. It reads the daemon's socket itself.
+		"tooltip": false,
+		"on-enter": "echo \"enter Pinecil $WAYBAR_OUTPUT_NAME $WAYBAR_MODULE_X $WAYBAR_MODULE_WIDTH\" | socat - UNIX-CONNECT:$XDG_RUNTIME_DIR/waybar-tooltips.sock",
+		"on-enter-delay": 250,
+		"on-leave": "echo leave | socat - UNIX-CONNECT:$XDG_RUNTIME_DIR/waybar-tooltips.sock",
+		// the script ends when the daemon goes away; this starts it again
+		"restart-interval": 5
+	}
+}

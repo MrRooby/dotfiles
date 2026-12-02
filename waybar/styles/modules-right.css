@@ -50,6 +50,13 @@
 	background-color: @battery;
 	color: @dirty-orange;
 }
+/* between wpm and the keyboard, same 5px sides as wpm; hidden (no text)
+   while no Pinecil is connected */
+#custom-pinecil {
+	padding: 0 5px;
+	background-color: @battery;
+	color: @dirty-orange;
+}
 #custom-keyboard{
 	padding: 0 10px 0 5px;
 	background-color: @battery;

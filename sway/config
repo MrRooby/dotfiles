@@ -21,6 +21,10 @@ exec solaar --window=hide
 exec ~/.config/waybar/scripts/waybar-run.sh
 # hover popups for waybar modules (custom/cpu), see waybar-run.sh
 exec qs -c waybar-tooltips
+# Spotify's heart for the music popup (spicetify/Extensions/waybar-bridge.js)
+exec ~/.config/waybar/scripts/spotify-bridge.py
+# Pinecil BLE link for custom/pinecil and its popup (one daemon for all bars)
+exec ~/.config/waybar/scripts/pinecil.py
 
 exec /usr/libexec/lxqt-policykit-agent
 # start gvfs's volume monitors now, in the background: the first one after boot

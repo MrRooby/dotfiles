@@ -1,0 +1,77 @@
+# nostromo -- btop theme
+#
+# Built on the "dirty" palette from waybar/themes/nostromo.css (the tooltips,
+# wofi, the kitty popups): parchment text on crust, dirty-orange frames,
+# a dark orange for the selected row. Keep in sync with that file.
+
+# background left empty + theme_background = false -> terminal bg shows through
+theme[main_bg]=""
+theme[main_fg]="#d8cab8"
+
+# box titles, hotkey letters in titles
+theme[title]="#e07b3a"
+theme[hi_fg]="#E3BD5C"
+
+# selected process row -- dark orange, same as color8 in kitty/nostromo.conf
+theme[selected_bg]="#7a4526"
+theme[selected_fg]="#d8cab8"
+
+# disabled / inactive text
+theme[inactive_fg]="#6c7086"
+
+# text drawn over graphs, empty part of meters
+theme[graph_text]="#d8cab8"
+theme[meter_bg]="#313244"
+
+# misc bits in the process box (filter, tree lines' extras)
+theme[proc_misc]="#6DB3AD"
+
+# box frames -- one colour per box, all from the kitty popup palette
+theme[cpu_box]="#CE6B29"
+theme[mem_box]="#D4A93F"
+theme[net_box]="#6F9DC2"
+theme[proc_box]="#C592B8"
+
+# dividers inside boxes
+theme[div_line]="#585b70"
+
+# temperature: green -> mustard -> red (power profile colours)
+theme[temp_start]="#6DB3AD"
+theme[temp_mid]="#D4A93F"
+theme[temp_end]="#d9573f"
+
+# cpu graph / meters: mustard -> orange -> red
+theme[cpu_start]="#57AE3A"
+theme[cpu_mid]="#E3BD5C"
+theme[cpu_end]="#d9573f"
+
+# memory
+theme[free_start]="#3f8a2a"
+theme[free_mid]="#57AE3A"
+theme[free_end]="#7cc95f"
+
+theme[cached_start]="#5285AD"
+theme[cached_mid]="#6F9DC2"
+theme[cached_end]="#9cc0dd"
+
+theme[available_start]="#4F9A94"
+theme[available_mid]="#6DB3AD"
+theme[available_end]="#94e2d5"
+
+theme[used_start]="#E3BD5C"
+theme[used_mid]="#CE6B29"
+theme[used_end]="#d9573f"
+
+# network: download steel blue, upload orange
+theme[download_start]="#4F9A94"
+theme[download_mid]="#5285AD"
+theme[download_end]="#9cc0dd"
+
+theme[upload_start]="#D4A93F"
+theme[upload_mid]="#CE6B29"
+theme[upload_end]="#C592B8"
+
+# per-process cpu mini graphs
+theme[process_start]="#57AE3A"
+theme[process_mid]="#E3BD5C"
+theme[process_end]="#C592B8"

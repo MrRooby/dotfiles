@@ -24,8 +24,11 @@ Column {
 	readonly property string align: "right"
 
 	// the output of the hovered bar, as the shell received it (the popup
-	// window's own screen lags behind when moving to the other output)
-	readonly property string output: Popup.output || (Quickshell.screens[0]?.name ?? "")
+	// window's own screen lags behind when moving to the other output).
+	// A pinned popup keeps the one it was pinned on: the shell sets
+	// pinOutput, and Popup.output goes on following the hover.
+	property string pinOutput: ""
+	readonly property string output: pinOutput || Popup.output || (Quickshell.screens[0]?.name ?? "")
 	readonly property bool internal: output.startsWith("eDP")
 
 	readonly property string stateDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/waybar-brightness"

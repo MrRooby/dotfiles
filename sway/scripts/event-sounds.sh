@@ -5,6 +5,7 @@
 #   event-sounds.sh                -> watch for the events, forever
 #                                     (sway execs this)
 #   event-sounds.sh play <event>   -> play that event's sound and exit
+#                                     (SOUNDS_FORCE=1: even if switched off)
 #
 # The events are connect and disconnect, for the charger, usb-in and usb-out,
 # for anything plugged into a USB port, display-in and display-out, for a
@@ -69,7 +70,24 @@ declare -A SOUND=(
 	[battery-critical]=hev-power-10.wav
 )
 
+# The switch in waybar's Audio popup each event answers to; a silenced group
+# is a file in OFF named after it, "all" silences them all (see
+# ~/.config/waybar/scripts/sounds.sh). Checked on every play, so a switch
+# needs no restart here.
+OFF="${XDG_STATE_HOME:-$HOME/.local/state}/sounds/off"
+declare -A GROUP=(
+	[connect]=charger [disconnect]=charger
+	[battery-low]=battery [battery-critical]=battery
+	[usb-in]=devices [usb-out]=devices [display-in]=devices [display-out]=devices
+	[fingerprint]=auth [fingerprint-wrong]=auth [password]=auth [lock]=auth
+	[shutdown]=shutdown
+)
+
+# Fails when the sound is switched off, so a caller that waits on $! knows
+# there is nothing to wait for. SOUNDS_FORCE is the popup's test button, which
+# plays a sound whatever its switch says.
 play() {
+	[[ -z ${SOUNDS_FORCE:-} ]] && [[ -e $OFF/all || -e $OFF/${GROUP[$1]} ]] && return 1
 	# Notification, so it is not paused or ducked like a music stream
 	pw-play --media-role Notification --volume "$VOLUME" "$SOUNDS/${SOUND[$1]}" &
 }
@@ -335,8 +353,7 @@ watch_shutdown() {
 		esac
 
 		if [[ $line == *"<'power-off'>"* || $line == *"<'halt'>"* ]]; then
-			play shutdown
-			wait $!
+			play shutdown && wait $!
 		fi
 
 		if [ -n "$hold" ]; then
