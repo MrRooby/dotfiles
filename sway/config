@@ -215,6 +215,10 @@ client.urgent           #fca002 #141216 #d8cab8 #fca002 #fca002
 
 # ------------- Window Rules
 # Ported directly from your exact floating size arrays and overrides
+# pinned waybar popups (quickshell/waybar-tooltips, middle click on a popup):
+# float on every workspace with their own frame, and never take focus
+for_window [title="^waybar-tooltip-pinned$"]       floating enable, sticky enable, border none, exec ~/.config/quickshell/waybar-tooltips/tools/place-pinned.sh
+no_focus [title="^waybar-tooltip-pinned$"]
 for_window [app_id="qalculate-gtk"]              floating enable, move position center, resize set 420 520
 for_window [app_id="nemo"]                       floating enable, move position center, resize set 800 600
 for_window [app_id="xdg-desktop-portal-gtk"]     floating enable, move position center, resize set 800 600

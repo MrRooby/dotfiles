@@ -24,13 +24,16 @@
 // `property string align` ("left" / "right") to sit at that end of the bar.
 //
 // A middle click (pressing the scroll wheel) on a popup pins it: it moves to
-// a window of its own that stays put, on top, with a double frame, until it
-// is middle-clicked again. One pin at a time -- pinning another popup
-// replaces it -- and hovering the pinned module opens no second copy of it.
-// A module can opt out with `property bool pinnable: false`. A module that
-// follows Popup.output can declare `property string pinOutput`; the pinned
-// copy gets the output it was pinned on there, so it stays on that screen's
-// data while Popup.output follows the hover.
+// a window of its own, with a double frame, until it is middle-clicked again
+// (or closed like any window). That window is an ordinary sway window --
+// floating, sticky, never focused, see the waybar-tooltip-pinned rules in
+// sway/config -- so Super+drag moves it like any other. One pin at a time:
+// pinning another popup replaces it, and hovering the pinned module opens no
+// second copy of it. A module that follows Popup.output can declare
+// `property string pinOutput`; the pinned copy gets the output it was pinned
+// on there, so it stays on that screen's data while Popup.output follows the
+// hover. A module can opt out of pinning with `property bool pinnable: false`.
+// The socket also takes "pin <Name> [output] [x]" and "unpin".
 //
 // tools/check.sh <Name> loads one module without a window and reports errors.
 
@@ -87,6 +90,10 @@ ShellRoot {
 						root.overModule = true;
 					} else if (p[0] === "leave") {
 						root.overModule = false;
+					} else if (p[0] === "pin" && p.length >= 2 && /^[A-Z]\w*$/.test(p[1])) {
+						root.pinAt(p[1], p[2] ?? root.output, parseInt(p[3]) || 0);
+					} else if (p[0] === "unpin") {
+						root.pinnedModule = "";
 					}
 				}
 			}
@@ -104,60 +111,103 @@ ShellRoot {
 	property real pinnedLeft: 0
 
 	function pin() {
-		pinnedOutput = output;
-		pinnedLeft = popup.margins.left;
-		pinnedModule = module;
+		pinAt(module, output, popup.margins.left);
+	}
+	function pinAt(name, out, left) {
+		pinnedOutput = out;
+		pinnedLeft = left;
+		// where tools/place-pinned.sh, run by sway as the window maps, puts it
+		pinPlace.setText(out + " " + Math.round(left) + "\n");
+		pinnedModule = name;
+	}
+	FileView {
+		id: pinPlace
+		path: Quickshell.env("XDG_RUNTIME_DIR") + "/waybar-tooltips-pin"
+		blockWrites: true
+		printErrors: false
 	}
 
-	// the hover popup. It gives way to the pinned one once that has its
-	// content up, so pinning swaps windows without a blink
-	Bubble {
+	// the hover popup, a layer surface under the bar. It gives way to the
+	// pinned one once that has its content up, so pinning swaps windows
+	// without a blink
+	PanelWindow {
 		id: popup
 
 		screen: root.screen
-		module: root.module
-		active: root.open && root.module !== ""
-			&& !(root.module === root.pinnedModule && pinned.contentReady)
+		visible: hoverBox.active && hoverBox.contentReady
 
-		// centred on the module when waybar said where it is, kept on
-		// screen; otherwise at the end of the bar the module asks for
-		// (`property string align`: "left", "right", default "center")
-		readonly property string align: item?.align ?? "center"
-		left: Math.max(0, Math.min(root.screen.width - implicitWidth,
+		// top-left anchored, zone 0: the compositor puts it right under
+		// waybar's exclusive zone. Centred on the module when waybar said
+		// where it is, kept on screen; otherwise at the end of the bar the
+		// module asks for (`property string align`: "left", "right",
+		// default "center")
+		readonly property string align: hoverBox.item?.align ?? "center"
+		anchors.top: true
+		anchors.left: true
+		exclusiveZone: 0
+		margins.left: Math.max(0, Math.min(root.screen.width - implicitWidth,
 			root.modX >= 0 ? root.modX + root.modW / 2 - implicitWidth / 2
 			: align === "left" ? 0
 			: align === "right" ? root.screen.width - implicitWidth
 			: (root.screen.width - implicitWidth) / 2))
+		WlrLayershell.layer: WlrLayer.Overlay
+		WlrLayershell.namespace: "waybar-tooltip"
 
-		onHoveredChanged: root.overPopup = hovered
+		implicitWidth: hoverBox.implicitWidth
+		implicitHeight: hoverBox.implicitHeight
+		color: "transparent"
+
 		// a window that goes away under the pointer may never hear it leave
 		onVisibleChanged: if (!visible) root.overPopup = false
-		onPinToggled: root.pin()
+
+		Box {
+			id: hoverBox
+			module: root.module
+			active: root.open && root.module !== ""
+				&& !(root.module === root.pinnedModule && pinnedBox.contentReady)
+			onHoveredChanged: root.overPopup = hovered
+			onPinToggled: root.pin()
+		}
 	}
 
-	Bubble {
+	// the pinned popup: an ordinary floating sway window titled
+	// waybar-tooltip-pinned. sway/config makes it floating, sticky,
+	// borderless and never focused, and runs tools/place-pinned.sh as it
+	// maps, which moves it under the bar where the hover popup was
+	FloatingWindow {
 		id: pinned
 
-		screen: Quickshell.screens.find(s => s.name === root.pinnedOutput)
-			?? Quickshell.screens[0]
-		module: root.pinnedModule
-		active: root.pinnedModule !== ""
-		pinnedCopy: true
-		output: root.pinnedOutput
-		left: Math.max(0, Math.min(screen.width - implicitWidth, root.pinnedLeft))
+		title: "waybar-tooltip-pinned"
+		visible: pinnedBox.active && pinnedBox.contentReady
+		implicitWidth: pinnedBox.implicitWidth
+		implicitHeight: pinnedBox.implicitHeight
+		minimumSize: Qt.size(implicitWidth, implicitHeight)
+		maximumSize: Qt.size(implicitWidth, implicitHeight)
+		color: Theme.bg
 
-		onPinToggled: root.pinnedModule = ""
+		// closed from sway (Super+Shift+Q): unpin
+		onVisibleChanged: if (!visible && pinnedBox.active && pinnedBox.contentReady)
+			root.pinnedModule = ""
+
+		Box {
+			id: pinnedBox
+			module: root.pinnedModule
+			active: root.pinnedModule !== ""
+			pinnedCopy: true
+			output: root.pinnedOutput
+			onPinToggled: root.pinnedModule = ""
+		}
 	}
 
-	// One popup window: the box and the module in it.
-	component Bubble: PanelWindow {
-		id: win
+	// The popup itself: the framed box and the module in it. A middle click
+	// pins / unpins.
+	component Box: Rectangle {
+		id: box
 
 		property string module: ""
-		property bool active: false   // create the module and show it
+		property bool active: false       // create the module
 		property bool pinnedCopy: false   // this is the pinned one
-		property real left: 0
-		property string output: ""    // the pinned one's output, for pinOutput
+		property string output: ""        // the pinned one's output, for pinOutput
 
 		readonly property var item: content.item
 		readonly property bool pinnable: item?.pinnable ?? true
@@ -166,59 +216,40 @@ ShellRoot {
 		readonly property alias hovered: hover.hovered
 		signal pinToggled()
 
-		visible: active && contentReady
+		implicitWidth: content.implicitWidth + 20
+		implicitHeight: content.implicitHeight + 16
+		color: Theme.bg
+		border.color: Theme.accent
+		border.width: 2
 
-		// top-left anchored, zone 0: the compositor puts it right under
-		// waybar's exclusive zone
-		anchors.top: true
-		anchors.left: true
-		exclusiveZone: 0
-		margins.left: left
-		WlrLayershell.layer: WlrLayer.Overlay
-		WlrLayershell.namespace: "waybar-tooltip"
+		HoverHandler { id: hover }
 
-		implicitWidth: box.implicitWidth
-		implicitHeight: box.implicitHeight
-		color: "transparent"
+		TapHandler {
+			enabled: box.pinnable
+			acceptedButtons: Qt.MiddleButton
+			onTapped: box.pinToggled()
+		}
 
+		Loader {
+			id: content
+			x: 10
+			y: 8
+			// created on open, destroyed on close, so nothing polls while
+			// no popup is up
+			active: box.active
+			source: box.module !== "" ? Qt.resolvedUrl("modules/" + box.module + ".qml") : ""
+			onLoaded: if (box.pinnedCopy && item.pinOutput !== undefined) item.pinOutput = box.output
+		}
+
+		// pinned: a second, inner line makes the frame double. It runs in
+		// the padding, between the border and the module
 		Rectangle {
-			id: box
-			implicitWidth: content.implicitWidth + 20
-			implicitHeight: content.implicitHeight + 16
-			color: Theme.bg
+			visible: box.pinnedCopy
+			anchors.fill: parent
+			anchors.margins: 4
+			color: "transparent"
 			border.color: Theme.accent
-			border.width: 2
-
-			HoverHandler { id: hover }
-
-			// middle click pins / unpins
-			TapHandler {
-				enabled: win.pinnable
-				acceptedButtons: Qt.MiddleButton
-				onTapped: win.pinToggled()
-			}
-
-			Loader {
-				id: content
-				x: 10
-				y: 8
-				// created on open, destroyed on close, so nothing polls while
-				// no popup is up
-				active: win.active
-				source: win.module !== "" ? Qt.resolvedUrl("modules/" + win.module + ".qml") : ""
-				onLoaded: if (win.pinnedCopy && item.pinOutput !== undefined) item.pinOutput = win.output
-			}
-
-			// pinned: a second, inner line makes the frame double. It runs
-			// in the padding, between the border and the module
-			Rectangle {
-				visible: win.pinnedCopy
-				anchors.fill: parent
-				anchors.margins: 4
-				color: "transparent"
-				border.color: Theme.accent
-				border.width: 1
-			}
+			border.width: 1
 		}
 	}
 }
